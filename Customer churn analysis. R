@@ -1,0 +1,65 @@
+library(readxl)
+library(dplyr)
+library(janitor)
+library(lubridate)
+
+file_path <- "Customer_Churn_Data_Large.xlsx"
+sheet_names <- excel_sheets(file_path)
+
+customer_demographics    <- read_excel(file_path, sheet = "Customer_Demographics") %>% clean_names()
+transaction_hist <- read_excel(file_path, sheet = "Transaction_History") %>% clean_names()
+customer_service <- read_excel(file_path, sheet = "Customer_Service") %>% clean_names()
+online_activity  <- read_excel(file_path, sheet = "Online_Activity") %>% clean_names()
+churn_status     <- read_excel(file_path, sheet = "Churn_Status") %>% clean_names()
+
+transaction_history <- transaction_hist %>%
+  mutate(transaction_date = as.Date(transaction_date),
+         product_category = as.factor(product_category))
+
+customer_service <- customer_service %>%
+  mutate(interaction_date = as.Date(interaction_date),
+         interaction_type = as.factor(interaction_type),
+         resolution_status = as.factor(resolution_status))
+
+online_activity <- online_activity %>%
+  mutate(last_login_date = as.Date(last_login_date),
+         service_usage = as.factor(service_usage))
+
+churn_status <- churn_status %>%
+  mutate(churn_status = factor(churn_status, levels = c(0,1), labels = c("Active", "Churned")))
+
+transaction_summary <- transaction_history %>%
+  group_by(customer_id) %>%
+  summarise(total_transactions = n(),
+            total_amount_spent = sum(amount_spent, na.rm = TRUE),
+            avg_transaction_value = mean(amount_spent, na.rm = TRUE),
+            last_transaction_date = max(transaction_date))
+
+service_summary <- customer_service %>%
+  group_by(customer_id) %>%
+  summarise(total_interactions = n(),
+            last_interaction_date = max(interaction_date))
+
+online_activity <- online_activity %>%
+  mutate(days_since_last_login = as.numeric(Sys.Date() - last_login_date))
+
+master_data <- customer_demographics %>%
+  left_join(transaction_summary, by = "customer_id") %>%
+  left_join(service_summary, by = "customer_id") %>%
+  left_join(online_activity, by = "customer_id") %>%
+  left_join(churn_status, by = "customer_id")
+
+master_data <- master_data %>%
+  mutate(across(where(is.numeric), ~replace_na(., 0))) 
+
+write.csv(master_data, "cleaned_churn_analysis_data.csv", row.names = FALSE)
+
+head(clean_customer_churn_data)
+
+head(clean_customer_churn_data)
+
+install.packages("writexl")
+library(writexl)
+
+write_xlsx(clean_customer_churn_data, "clean_customer_churn_data.xlsx")
+
